@@ -269,10 +269,10 @@ export const generatedPosts = [
     "title": "中国LLM讨论纪要",
     "excerpt": "反蒸馏令蒸馏成本上升 5-10 倍，国产模型追赶路径收窄，中美差距预计从 12 个月拉长至 18-24 个月。算力与融资决定下阶段格局，闭源降价打破国产「参数提升+提价」的增长逻辑。AIDD 被视为下一个大场景但落地节奏存疑，中国模型公司上架海外 CSP 的收入 upside 有限。",
     "category": "精选纪要",
-    "aiParticipation": 2,
+    "aiParticipation": 4,
     "date": "2026.11.03",
     "dateISO": "2026-11-03",
-    "wordCount": 4090,
+    "wordCount": 4111,
     "readTime": "11 分钟"
   },
   {
