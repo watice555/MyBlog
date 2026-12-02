@@ -2,12 +2,14 @@ import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
-import { extname, parse, relative, resolve, sep } from "node:path";
+import { extname, parse, resolve } from "node:path";
 import { promisify } from "node:util";
 import yaml from "js-yaml";
 import { calculateReadTime, countWords, normalizeDate, normalizeSlug, normalizeAiParticipation } from "../lib/content-utils.mjs";
 import { parseFrontMatter } from "../lib/front-matter.mjs";
 import { parseMarkdownTitle, setMarkdownTitle } from "../lib/markdown-title.mjs";
+
+import { collectPostImages, preparePostImages, readDraftImage, removePublishedDraftImages, rollbackPostImages, saveDraftImage } from "./local-post-images.mjs";
 
 const execFileAsync = promisify(execFile);
 const postRoute = "/api/local-post";
@@ -16,13 +18,12 @@ const recoveryRoute = "/api/local-recovery";
 const imageRoute = "/api/local-image";
 const generateRoute = "/api/local-content-generate";
 const loopbackHosts = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
-const maxImageBytes = 12 * 1024 * 1024;
 
 /** @typedef {import("node:http").IncomingMessage} Request
  * @typedef {import("node:http").ServerResponse} Response
  * @typedef {ReturnType<typeof parseArticle>} Article
  * @typedef {{filename: string, markdown: string, article: Article}} StoredArticle
- * @typedef {{projectRoot: string, filename: string, markdown: string, title: string, isUpdate: boolean}} PublishInput
+ * @typedef {{projectRoot: string, filename: string, imagePaths: string[], title: string, isUpdate: boolean}} PublishInput
  * @typedef {{commit: string, pushed: boolean, error?: string}} PublishResult */
 
 /** @param {Response} response @param {number} status @param {unknown} payload */
@@ -87,101 +88,6 @@ async function readJsonBody(request) {
   } catch {
     throw new Error("请求内容不是有效的 JSON");
   }
-}
-
-/** @param {Request} request */
-async function readImageBody(request) {
-  const declaredSize = Number(request.headers["content-length"] || 0);
-  if (declaredSize > maxImageBytes) throw new Error("图片不能超过 12 MB");
-
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of request) {
-    size += chunk.length;
-    if (size > maxImageBytes) throw new Error("图片不能超过 12 MB");
-    chunks.push(chunk);
-  }
-  if (!size) throw new Error("没有收到图片内容");
-  return Buffer.concat(chunks);
-}
-
-/** @param {Buffer} buffer */
-function detectImageType(buffer) {
-  if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
-    return { extension: "png", mediaType: "image/png" };
-  }
-  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
-    return { extension: "jpg", mediaType: "image/jpeg" };
-  }
-  const signature = buffer.subarray(0, 12).toString("ascii");
-  if (signature.startsWith("GIF87a") || signature.startsWith("GIF89a")) {
-    return { extension: "gif", mediaType: "image/gif" };
-  }
-  if (signature.startsWith("RIFF") && signature.slice(8, 12) === "WEBP") {
-    return { extension: "webp", mediaType: "image/webp" };
-  }
-  if (buffer.length >= 12 && buffer.subarray(4, 8).toString("ascii") === "ftyp") {
-    const brand = buffer.subarray(8, 12).toString("ascii");
-    if (brand === "avif" || brand === "avis") {
-      return { extension: "avif", mediaType: "image/avif" };
-    }
-  }
-  throw new Error("只支持 PNG、JPEG、GIF、WebP 或 AVIF 图片");
-}
-
-/** @param {unknown} filename */
-function safeImageStem(filename) {
-  let decodedName = "";
-  try {
-    decodedName = decodeURIComponent(String(filename || ""));
-  } catch {
-    throw new Error("图片文件名无法识别");
-  }
-  return parse(decodedName)
-    .name
-    .normalize("NFKC")
-    .trim()
-    .replace(/[\s_]+/g, "-")
-    .replace(/[^\p{L}\p{N}-]+/gu, "-")
-    .replace(/-{2,}/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 48) || "image";
-}
-
-/** @param {Request} request @param {string} publicDirectory */
-async function saveImage(request, publicDirectory) {
-  // The custom header forces browsers through a CORS preflight, so a plain
-  // cross-origin form post cannot reach the filesystem write.
-  if (!request.headers["x-file-name"]) throw new Error("缺少图片文件名请求头");
-  const body = await readImageBody(request);
-  const type = detectImageType(body);
-  const stem = safeImageStem(request.headers["x-file-name"]);
-  const digest = createHash("sha256").update(body).digest("hex").slice(0, 12);
-  const now = new Date();
-  const year = String(now.getFullYear());
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const directory = resolve(publicDirectory, "images", "posts", year, month);
-  const filename = `${stem}-${digest}.${type.extension}`;
-  const destination = resolve(directory, filename);
-
-  await mkdir(directory, { recursive: true });
-  if (!existsSync(destination)) {
-    const temporary = resolve(directory, `.${filename}.${process.pid}.${randomUUID()}.tmp`);
-    await writeFile(temporary, body, { flag: "wx" });
-    try {
-      await rename(temporary, destination);
-    } catch (error) {
-      await unlink(temporary).catch(() => {});
-      throw error;
-    }
-  }
-
-  return {
-    // Keep the URL relative so GitHub Pages project subpaths work as well as localhost.
-    path: `images/posts/${year}/${month}/${filename}`,
-    filename,
-    mediaType: type.mediaType,
-  };
 }
 
 /** @param {Record<string, unknown>} data @param {string} filename @param {{draft?: boolean}} options */
@@ -448,24 +354,6 @@ async function markDraftAsPublishedLocally(draftsDirectory, sourceDraft, article
   );
 }
 
-/** @param {string} markdown @param {string} projectRoot */
-function referencedPostImages(markdown, projectRoot) {
-  const imagesRoot = resolve(projectRoot, "public", "images", "posts");
-  const paths = new Set();
-  for (const match of markdown.matchAll(/\bimages\/posts\/[^\s)"'<>]+/g)) {
-    let decoded = match[0].replace(/[?#].*$/, "");
-    try {
-      decoded = decodeURIComponent(decoded);
-    } catch {
-      continue;
-    }
-    const absolute = resolve(projectRoot, "public", decoded);
-    if (absolute !== imagesRoot && !absolute.startsWith(`${imagesRoot}${sep}`)) continue;
-    if (existsSync(absolute)) paths.add(relative(projectRoot, absolute));
-  }
-  return [...paths];
-}
-
 /** @param {string} projectRoot @param {string} intendedPostPath */
 async function assertNoOtherPostChanges(projectRoot, intendedPostPath) {
   const [{ stdout: tracked = "" }, { stdout: untracked = "" }] = await Promise.all([
@@ -480,7 +368,7 @@ async function assertNoOtherPostChanges(projectRoot, intendedPostPath) {
 }
 
 /** @param {PublishInput} input @returns {Promise<PublishResult>} */
-async function publishPostToGit({ projectRoot, filename, markdown, title, isUpdate }) {
+async function publishPostToGit({ projectRoot, filename, imagePaths, title, isUpdate }) {
   const intendedPostPath = `content/posts/${filename}`;
   const { stdout: branchOutput = "" } = await execFileAsync("git", ["branch", "--show-current"], { cwd: projectRoot });
   const branch = branchOutput.trim();
@@ -501,24 +389,24 @@ async function publishPostToGit({ projectRoot, filename, markdown, title, isUpda
     throw new Error(`发布前的静态构建未通过：${formatError(error, "构建失败")}`);
   }
 
-  const paths = [intendedPostPath, "app/generated-posts.ts", "app/generated-post-content.ts", ...referencedPostImages(markdown, projectRoot)];
+  const paths = [intendedPostPath, "app/generated-posts.ts", "app/generated-post-content.ts", ...imagePaths];
   try {
-    await execFileAsync("git", ["add", "--", ...paths], { cwd: projectRoot });
+    await execFileAsync("git", ["--literal-pathspecs", "add", "--", ...paths], { cwd: projectRoot });
     const { stdout: stagedOutput = "" } = await execFileAsync(
       "git",
-      ["diff", "--cached", "--name-only", "--", ...paths],
+      ["--literal-pathspecs", "diff", "--cached", "--name-only", "--", ...paths],
       { cwd: projectRoot },
     );
     if (stagedOutput.trim()) {
       const cleanTitle = title.replace(/[\r\n]+/g, " ").trim().slice(0, 72);
       const message = `${isUpdate ? "Update" : "Publish"} ${cleanTitle || filename}`;
-      await execFileAsync("git", ["commit", "--only", "-m", message, "--", ...paths], {
+      await execFileAsync("git", ["--literal-pathspecs", "commit", "--only", "-m", message, "--", ...paths], {
         cwd: projectRoot,
         maxBuffer: 4 * 1024 * 1024,
       });
     }
   } catch (error) {
-    await execFileAsync("git", ["reset", "-q", "HEAD", "--", ...paths], { cwd: projectRoot }).catch(() => {});
+    await execFileAsync("git", ["--literal-pathspecs", "reset", "-q", "HEAD", "--", ...paths], { cwd: projectRoot }).catch(() => {});
     throw new Error(`文章已经写入，但 Git 提交失败：${formatError(error, "提交失败")}`);
   }
 
@@ -549,7 +437,7 @@ export default function createLocalPostsPlugin(projectRoot = process.cwd(), opti
   const recoveryDirectory = resolve(draftsDirectory, ".recovery");
   const recoveryFilename = "editor-autosave.json";
   const recoveryPath = resolve(recoveryDirectory, recoveryFilename);
-  const publicDirectory = resolve(projectRoot, "public");
+  let publishing = false;
   const generatedFiles = ["app/generated-posts.ts", "app/generated-post-content.ts", "public/search-index.json"];
   const generatorPath = resolve(projectRoot, "scripts", "generate-posts.mjs");
   const publishPost = options.publishPost || publishPostToGit;
@@ -590,6 +478,25 @@ export default function createLocalPostsPlugin(projectRoot = process.cwd(), opti
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
         const pathname = new URL(request.url || "/", "http://localhost").pathname;
+        const imagePreview = pathname.startsWith("/images/posts/") && ["GET", "HEAD"].includes(request.method || "");
+        if (imagePreview) {
+          try {
+            // Requests outside the local editor may only use the normal public asset server.
+            if (!isAllowedHost(request.headers.host) || !isAllowedOrigin(request.headers.origin, request.headers.host) ||
+                ["cross-site", "same-site"].includes(String(request.headers["sec-fetch-site"]))) return next();
+            const image = await readDraftImage(projectRoot, pathname.slice(1));
+            if (!image) return next();
+            response.setHeader("Cache-Control", "no-store");
+            response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+            response.setHeader("X-Content-Type-Options", "nosniff");
+            response.setHeader("Content-Type", image.mediaType);
+            response.end(request.method === "HEAD" ? undefined : image.body);
+          } catch (error) {
+            sendJson(response, 400, { error: formatError(error, "草稿图片读取失败") });
+          }
+          return;
+        }
+
         if (![postRoute, draftRoute, recoveryRoute, imageRoute, generateRoute].includes(pathname)) return next();
         if (!isAllowedHost(request.headers.host)) {
           sendJson(response, 403, { error: "只允许通过本机回环地址使用博客编辑器" });
@@ -620,7 +527,7 @@ export default function createLocalPostsPlugin(projectRoot = process.cwd(), opti
             return;
           }
           try {
-            sendJson(response, 200, await saveImage(request, publicDirectory));
+            sendJson(response, 200, await saveDraftImage(request, projectRoot));
           } catch (error) {
             sendJson(response, 400, { error: formatError(error, "图片保存失败") });
           }
@@ -726,6 +633,13 @@ export default function createLocalPostsPlugin(projectRoot = process.cwd(), opti
           return;
         }
 
+        if (publishing) {
+          sendJson(response, 409, { error: "另一篇文章正在发布，请稍后重试" });
+          return;
+        }
+        publishing = true;
+        /** @type {import("./local-post-images.mjs").PostImage[]} */
+        let images = [];
         let existingPost;
         let destination;
         /** @type {(string | undefined)[]} */
@@ -763,6 +677,8 @@ export default function createLocalPostsPlugin(projectRoot = process.cwd(), opti
             const path = resolve(projectRoot, filename);
             return existsSync(path) ? await readFile(path, "utf8") : undefined;
           }));
+          images = await collectPostImages(projectRoot, article.content);
+          await preparePostImages(images);
           await atomicWrite(postsDirectory, filename, markdown);
           wrotePost = true;
           const articles = await loadPostsFromFiles();
@@ -770,13 +686,15 @@ export default function createLocalPostsPlugin(projectRoot = process.cwd(), opti
           const publishResult = await publishPost({
             projectRoot,
             filename,
-            markdown,
+            imagePaths: images.map((image) => `public/${image.path}`),
             title: savedArticle.title,
             isUpdate: Boolean(existingPost),
           });
           // A returned result may already represent a local commit, so later cleanup
           // failures must never roll published files back.
           wrotePost = false;
+          const committedImages = images;
+          images = [];
           if (!publishResult.pushed) {
             const sourceDraftSlug = normalizeSlug(input.sourceDraftSlug);
             if (sourceDraftSlug && sourceDraftSlug === input.sourceDraftSlug) {
@@ -800,6 +718,15 @@ export default function createLocalPostsPlugin(projectRoot = process.cwd(), opti
             const sourceDraft = await findDraft(draftsDirectory, sourceDraftSlug).catch(() => undefined);
             if (sourceDraft) await unlink(resolve(draftsDirectory, sourceDraft.filename)).catch(() => {});
           }
+          if (committedImages.some((image) => image.draftFile)) {
+            try {
+              const { drafts, errors } = await readDraftFiles(draftsDirectory);
+              if (!errors.length) await removePublishedDraftImages(committedImages, drafts.map((draft) => draft.article.content));
+            } catch (error) {
+              // Publication succeeded; an ignored duplicate can safely remain.
+              console.warn("正式发布已完成，草稿图片副本清理失败", error);
+            }
+          }
           sendJson(response, 200, {
             filename,
             article: savedArticle,
@@ -810,7 +737,14 @@ export default function createLocalPostsPlugin(projectRoot = process.cwd(), opti
           if (wrotePost && destination) {
             await restorePublishedFiles(existingPost, destination, previousGeneratedSource).catch(() => {});
           }
-          sendJson(response, wrotePost ? 500 : 400, { error: formatError(error, "Markdown 发布失败") });
+          try {
+            await rollbackPostImages(images);
+            sendJson(response, wrotePost ? 500 : 400, { error: formatError(error, "Markdown 发布失败") });
+          } catch (cleanupError) {
+            sendJson(response, 500, { error: formatError(cleanupError, "发布失败后未能恢复图片") });
+          }
+        } finally {
+          publishing = false;
         }
       });
     },

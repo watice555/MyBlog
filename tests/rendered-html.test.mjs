@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
@@ -567,7 +568,7 @@ test("generates article titles from Markdown H1 and other metadata from Front Ma
   assert.match(localPostsPlugin, /sourceHash !== generatedSourceHash/);
   assert.match(localPostsPlugin, /article: existingPost\.article/);
   assert.match(localPostsPlugin, /resolve\(projectRoot, "content", "posts"\)/);
-  assert.match(localPostsPlugin, /await rename\(temporary, destination\)/);
+  assert.match(localPostsPlugin, /await rename\(temporary, resolve\(directory, filename\)\)/);
   assert.match(localPostsPlugin, /await unlink\(destination\)/);
   assert.match(localPostsPlugin, /existingPost\.markdown/);
   assert.match(localPostsPlugin, /data\.category \?\? "评论"/);
@@ -1174,7 +1175,7 @@ test("keeps local AI writing tools author-oriented and suggestion-only", async (
   assert.equal(upstreamRequests.length, 2);
 });
 
-test("uploads article images into the public post asset directory", async () => {
+test("inserts portable image URLs into the local editor", async () => {
   const [page, styles, localPostsPlugin, readme] = await Promise.all([
     readUiSource(),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
@@ -1190,10 +1191,6 @@ test("uploads article images into the public post asset directory", async () => 
   assert.match(styles, /\.prose img\s*\{/);
   assert.match(styles, /\.writing-toolbar\s*\{/);
   assert.match(localPostsPlugin, /const imageRoute = "\/api\/local-image"/);
-  assert.match(localPostsPlugin, /resolve\(publicDirectory, "images", "posts", year, month\)/);
-  assert.match(localPostsPlugin, /createHash\("sha256"\)/);
-  assert.match(localPostsPlugin, /图片不能超过 12 MB/);
-  assert.match(localPostsPlugin, /path: `images\/posts\/\$\{year\}\/\$\{month\}\//);
   assert.match(readme, /public\/images\/posts\/年\/月\//);
 });
 
@@ -1214,11 +1211,113 @@ test("saves local article images only with an explicit filename header and valid
   const saved = await requestLocalImage(middleware, pngBytes, { fileName: encodeURIComponent("插图.png") });
   assert.equal(saved.status, 200);
   assert.match(saved.body.path, /^images\/posts\/\d{4}\/\d{2}\/[^/]+\.png$/);
-  await access(resolve(projectRoot, "public", saved.body.path));
+  await assert.rejects(access(resolve(projectRoot, "public", saved.body.path)), { code: "ENOENT" });
+  assert.deepEqual(await readFile(resolve(projectRoot, "content/drafts", saved.body.path)), pngBytes);
+  const preview = { headers: {}, setHeader(key, value) { this.headers[key] = value; }, end(bytes) { this.bytes = bytes; } };
+  await middleware({ headers: { host: "localhost:3000" }, method: "GET", url: encodeURI(`/${saved.body.path}`) }, preview, assert.fail);
+  assert.deepEqual(preview.bytes, pngBytes);
+  assert.equal(preview.headers["Content-Type"], "image/png");
+  let fellThrough = false;
+  await middleware({ headers: { host: "localhost:3000", origin: "http://localhost:9999" }, method: "GET", url: encodeURI(`/${saved.body.path}`) },
+    { end: assert.fail }, () => { fellThrough = true; });
+  assert.equal(fellThrough, true);
 
   const rejectedBytes = await requestLocalImage(middleware, Buffer.from("not an image", "utf8"), {
     fileName: "fake.png",
   });
   assert.equal(rejectedBytes.status, 400);
   assert.match(rejectedBytes.body.error, /只支持/);
+});
+
+test("publishes only referenced draft images with the article in one Git commit and retries a failed push", async (t) => {
+  const { projectRoot, middleware } = await createLocalApiFixture(t);
+  const remote = await mkdtemp(resolve(tmpdir(), "blog-origin-"));
+  t.after(() => rm(remote, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: projectRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  git("init", "-q", "-b", "main");
+  git("init", "-q", "--bare", "-b", "main", remote);
+  git("config", "user.name", "Fixture");
+  git("config", "user.email", "fixture@example.invalid");
+  git("config", "commit.gpgsign", "false");
+  await mkdir(resolve(projectRoot, "app"));
+  await mkdir(resolve(projectRoot, "public"));
+  await writeFile(resolve(projectRoot, ".gitignore"), "/content/drafts/\n/generated.marker\n");
+  await writeFile(resolve(projectRoot, "package.json"), JSON.stringify({ scripts: { "build:github": "node --version" } }));
+  for (const file of ["generated-posts.ts", "generated-post-content.ts"]) await writeFile(resolve(projectRoot, "app", file), "");
+  git("add", ".");
+  git("commit", "-qm", "fixture");
+
+  const png = Buffer.from("89504e470d0a1a0a", "hex");
+  const addImage = async (name) => (await requestLocalImage(middleware, png, { fileName: encodeURIComponent(name) })).body.path;
+  const selected = await addImage("插图.png");
+  const other = await addImage("草稿二.png");
+  assert.equal(git("status", "--porcelain"), "");
+  const markdown = `---\nslug: image-note\ndate: "2026-12-01"\naiParticipation: 1\n---\n# 图文\n\n![图][asset]\n\n[asset]: ${encodeURI(selected)}\n\n举例：\n\n\`\`\`md\n![](${other})\n\`\`\`\n\n![外站](https://example.invalid/${other})\n`;
+  const input = { slug: "image-note", markdown, sourceDraftSlug: "image-note" };
+  await requestLocalJson(middleware, "/api/local-draft", { method: "POST", input });
+  const first = await requestLocalJson(middleware, "/api/local-post", { method: "POST", input });
+  assert.equal(first.status, 502, JSON.stringify(first.body));
+  assert.deepEqual(execFileSync("git", ["show", `HEAD:public/${selected}`], { cwd: projectRoot }), png);
+  assert.equal(git("show", "HEAD:content/posts/image-note.md"), markdown);
+  assert.deepEqual(git("-c", "core.quotePath=false", "diff", "--name-only", "HEAD^", "HEAD").trim().split("\n").sort(),
+    ["content/posts/image-note.md", `public/${selected}`].sort());
+  assert.deepEqual(await readFile(resolve(projectRoot, "content/drafts", selected)), png);
+  const commit = git("rev-parse", "HEAD");
+
+  git("remote", "add", "origin", remote);
+  const retry = await requestLocalJson(middleware, "/api/local-post", { method: "POST", input: { ...input, overwrite: true } });
+  assert.equal(retry.status, 200, JSON.stringify(retry.body));
+  assert.equal(git("--git-dir", remote, "rev-parse", "main"), commit);
+  assert.equal(git("rev-parse", "HEAD"), commit);
+  await assert.rejects(access(resolve(projectRoot, "content/drafts", selected)), { code: "ENOENT" });
+  await assert.rejects(access(resolve(projectRoot, "public", other)), { code: "ENOENT" });
+  assert.deepEqual(await readFile(resolve(projectRoot, "content/drafts", other)), png);
+  assert.equal(git("status", "--porcelain"), "");
+});
+
+test("failed publication restores newly copied images and preserves pre-existing public files", async (t) => {
+  const { projectRoot, middleware } = await createLocalApiFixture(t, {
+    publishPost: async () => { throw new Error("构建失败"); },
+  });
+  const png = Buffer.from("89504e470d0a1a0a", "hex");
+  const upload = async (name) => (await requestLocalImage(middleware, png, { fileName: name })).body.path;
+  const first = await upload("one.png");
+  const second = await upload("two.png");
+  const existing = resolve(projectRoot, "public", second);
+  await mkdir(resolve(existing, ".."), { recursive: true });
+  const publish = (refs) => requestLocalJson(middleware, "/api/local-post", {
+    method: "POST", input: { slug: "note", markdown: `---\ndate: "2026-12-01"\naiParticipation: 1\n---\n# Note\n\n${refs.map((ref) => `![](${ref})`).join("\n")}` },
+  });
+  await writeFile(existing, png);
+  assert.equal((await publish([first, second])).status, 500);
+  await assert.rejects(access(resolve(projectRoot, "public", first)), { code: "ENOENT" });
+  assert.deepEqual(await readFile(existing), png);
+  await writeFile(existing, "existing contents");
+  assert.match((await publish([first, second])).body.error, /同名/);
+  assert.equal(await readFile(existing, "utf8"), "existing contents");
+  await assert.rejects(access(resolve(projectRoot, "public", first)), { code: "ENOENT" });
+  assert.match((await publish([first, "images/posts/missing.png"])).body.error, /找不到/);
+  for (const path of [first, second]) assert.deepEqual(await readFile(resolve(projectRoot, "content/drafts", path)), png);
+});
+
+test("keeps a shared local image until the last draft using it is published", async (t) => {
+  const { projectRoot, middleware } = await createLocalApiFixture(t, {
+    publishPost: async () => ({ commit: "fixture", pushed: true }),
+  });
+  const png = Buffer.from("89504e470d0a1a0a", "hex");
+  const image = (await requestLocalImage(middleware, png)).body.path;
+  const articles = ["one", "two"].map((slug) => ({
+    slug, sourceDraftSlug: slug,
+    markdown: `---\ndate: "2026-12-01"\naiParticipation: 1\n---\n# ${slug}\n\n![图](${image})`,
+  }));
+  for (const input of articles) {
+    assert.equal((await requestLocalJson(middleware, "/api/local-draft", { method: "POST", input })).status, 200);
+  }
+  for (const [i, input] of articles.entries()) {
+    assert.equal((await requestLocalJson(middleware, "/api/local-post", { method: "POST", input })).status, 200);
+    const draftCopy = resolve(projectRoot, "content/drafts", image);
+    if (i === 0) assert.deepEqual(await readFile(draftCopy), png);
+    else await assert.rejects(access(draftCopy), { code: "ENOENT" });
+    assert.deepEqual(await readFile(resolve(projectRoot, "public", image)), png);
+  }
 });
