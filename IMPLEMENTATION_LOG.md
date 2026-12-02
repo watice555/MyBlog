@@ -1,5 +1,14 @@
 # 实施记录
 
+## 2026-12-02 13:28:55 Asia/Shanghai — 新建草稿：DeepSeek 开源昇腾推理代码精选纪要（公告原文收录）
+
+- 阶段总结：按用户要求把 DeepSeek 官方公众号 2026-12-01 公告《DeepSeek 开源生产级昇腾推理代码：国产算力换挡提速》原文收录为精选纪要草稿 `content/drafts/DeepSeek开源昇腾推理代码精选纪要.md`（用户明确"不必改写"，正文逐字保留，仅加一行来源说明，与既有精选纪要草稿的"本纪要整理自…"惯例一致）。核心数据表在原文中为图片，已按图片规范入库并引用；文末招聘海报属公众号样板，未收录。
+- 关键修改：新增草稿文件（frontmatter：slug 与文件名一致、date 2026-12-01、category 精选纪要、aiParticipation 1、excerpt 无 ASCII 直引号）；性能数据表图片存 `public/images/posts/2026/12/昇腾线上运行数据-ca91d8121ac6.png`（sha256 前 12 位入文件名），md 内以 `images/posts/2026/12/…` 相对路径引用。
+- 已执行的验证：curl 直取公众号 HTML，标题/公众号名/发布时间分别自 og:title、var nickname、var ct 提取（发布时间 1796127732 = 2026-12-01 20:22:12）；正文自 js_content div 切至首个 script 前，html.parser 转文本后人工核对全文完整（约 400 字＋两张图，第二张为招聘海报样板）；图片 PNG 魔数与 SHA-256 校验；草稿 frontmatter 逐行 ASCII 双引号偶数、正文 0 个 ASCII 直引号、posts 无同名 slug、`.recovery` 无编辑器自动恢复存根。草稿与图片均不入库（drafts 被 gitignore；图片留待正式发布随文章一并 commit），本提交仅含本条记录。未运行 content:generate 与 lint（posts 无改动）。
+- 本地时间戳：2026-12-02 13:28:55 Asia/Shanghai
+- 写入者模型：qwen3.8-flash-next（DS4）
+- 设备：MacBook Pro（macOS 27.2.1，arm64；自动检测的计算机名称含个人信息前缀，已隐去）
+
 ## 2026-12-01 16:00:28 Asia/Shanghai — 补发 11 月 25 日至 30 日合并日报
 
 - 阶段总结：从六份已有日报原稿生成博客文章和摘要，更新文章索引与正文模块。
