@@ -1,6 +1,17 @@
 // 此文件由 scripts/generate-posts.mjs 自动生成，请勿手动修改。
 export const generatedPosts = [
   {
+    "id": "2026-12-13-合并日报",
+    "title": "2026-12-13 合并日报",
+    "excerpt": "这是2026年12月13日的加密市场合并日报，涵盖比特币后量子安全升级推进、Ledger签名随机数漏洞持续发酵、美联储RMP操作与下周多国央行利率决议、BTC现货ETF终结六周流出、OpenAI模型生成数学证明及GPT-6.3 Astra能力争议，以及万科债展期未通过、Confl",
+    "category": "日报",
+    "aiParticipation": 5,
+    "date": "2026.12.13",
+    "dateISO": "2026-12-13",
+    "wordCount": 6028,
+    "readTime": "16 分钟"
+  },
+  {
     "id": "2026-12-12-合并日报",
     "title": "2026-12-12 合并日报",
     "excerpt": "本文汇总2026年12月12日合并日报，涵盖美联储加息至4%–4.25%致BTC跌至4.6万美元附近、量子恐慌引发超300亿美元链上迁移、英伟达转向只租不售模式冲击AI基础设施估值、OpenAI发布GPT-6.3 Astra但商用营收落后目标42%、Solana协议Hylo遭闪电",
