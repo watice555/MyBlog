@@ -33,7 +33,7 @@ excerpt: "这是一份2026年12月18日的综合日报，涵盖全球央行加�
 
 ## 链上产品、交易所与 Pre-IPO 资产
 
-- **欧盟第 22 轮对俄制裁将 KuCoin Global 列入交易禁令**：[欧盟法规](https://eur-lex.europa.eu/eli/reg/2026/2846/oj/eng)将 KuCoin Global（Peken Global Limited）列入交易禁令，12 月 18 日生效；特定必要收尾交易的例外截至 2027 年 1 月 7 日。欧盟还首次对吉尔吉斯斯坦启用加密资产反规避机制，相关措施于 2027 年 1 月 7 日生效。KuCoin Global [称将寻求复议并提出法律挑战](https://www.kucoin.com/announcement/th-kucoin-global-statement-on-the-eu-transaction-ban-we-disagree-with-the-decision)。[币安公告](https://www.binance.com/en/support/announcement/detail/bc7d0069ec434881806e3bdd7582063c)称，自 12 月 18 日起不再处理经由币安直接或间接涉及 KuCoin Global 的交易。另据[美国 FinCEN 公告](https://www.fincen.gov/news/news-releases/fincen-extends-effective-date-order-prohibiting-certain-transmittals-funds-involving-mexc-global)，针对受命令约束的金融机构处理涉及 MEXC Global 的特定资金划转限制，生效日延至 2027 年 1 月 9 日。
+- **欧盟第 22 轮对俄制裁将 KuCoin Global 列入交易禁令**：禁令于 12 月 18 日生效，特定必要收尾交易的例外截至 2027 年 1 月 7 日。欧盟首次对吉尔吉斯斯坦启用加密反规避机制，1 月 7 日生效。KuCoin Global 称将寻求复议并提出法律挑战。币安自 12 月 18 日起不再处理经由其平台直接或间接涉及 KuCoin Global 的交易。美国 FinCEN 针对受约束金融机构的 MEXC Global 资金划转禁令延至 1 月 9 日生效。
 - **Block 就 Cash App 反洗钱违规支付 9.644 亿美元**：含 2 亿美元刑事罚款与 7.644 亿美元没收款，三年暂缓起诉协议。加密支付合规成本大幅上升的标志性案例。
 - **Bullish 以 42 亿美元收购 Equiniti 获全部监管批准**：预计 2027 年 1 月 6 日交割，构建代币化股票基础设施。Kraken/xStocks 推出 88 只代币化港股，将扩展至韩国；Payward 推出私募股权代币化平台 xPO。
 - **Backpack ↔ IBKR 美股转仓功能上线**：双向转仓费 $0，走 RQD Clearing LLC 清算，为美股/加密资金互通提供新路径，但存在超时拒收和 Passkey 兼容问题。
@@ -62,7 +62,7 @@ excerpt: "这是一份2026年12月18日的综合日报，涵盖全球央行加�
 - **A 股本周日均成交额 1.397 万亿元，创近 18 个月新低**：环比上周减少近 2000 亿。当前持仓周期小于 2 天的量化资金约 2 万亿水平，结合 1.4 万亿成交量来看换手极高。30 分钟 MA250 被视为关键支撑，已连续第三次被击穿。
 - **美股 12 月 17 日暴涨，纳指涨约 4%**：费城半导体指数涨 8.65%，英伟达涨 11.75%。导火索为美国可能放松低端 AI 芯片出口及英伟达利好消息。纳指距离 10 月 6 日历史最高点回撤仍有 12.23%。
 - **欧盟对 TikTok 处以 19.1 亿欧元罚款**：认定其违反《数字服务法》成瘾式设计，TikTok 宣布上诉。欧盟引用数据称 15% 的未成年人每天停留超四小时。
-- **Anthropic 等五家公司将进入纳斯达克 100 指数**（[12 月 21 日开盘前生效](https://www.nasdaq.com/press-release/nasdaq-announces-annual-reconstitution-nasdaq-100-indexr-2026-12-12)）。ANT 收涨 4.64% 至 137.50 美元；摩根大通预计纳入纳指 100 的被动买盘约 127 亿美元。
+- **Anthropic 等五家公司将进入纳斯达克 100 指数**（12 月 21 日开盘前生效）。ANT 收涨 4.64% 至 137.50 美元；摩根大通预计纳入纳指 100 的被动买盘约 127 亿美元。
 - **复星国际累计减持重庆农商银行 H 股套现近 14 亿港元**：持股占比由 3% 降至 1.11%，后续减持无需再披露。
 - **核电零碳电力证书制度 2027 年落地**：国家发改委、国家能源局联合印发通知，核电机组依据发电量按月获得证书，1 个证书对应 1000 千瓦时，有效期 2 年。
 
