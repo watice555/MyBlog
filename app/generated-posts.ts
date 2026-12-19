@@ -3,12 +3,12 @@ export const generatedPosts = [
   {
     "id": "2026-12-19-合并日报",
     "title": "2026-12-19 合并日报",
-    "excerpt": "2026年12月19日合并日报，涵盖AI模型竞争（Anthropic市值破两万亿、Google与OpenAI新品发布）、SEC废除订单保护规则推动股票代币化、BTC空头挤压反弹突破47000美元、DeFi安全事件密集爆发、日本央行加息至1.5%、欧盟对俄制裁波及加密交易所，以及收",
+    "excerpt": "2026年12月19日合并日报，涵盖AI模型竞争（Anthropic市值破两万亿、Google与OpenAI新品发布）、SEC废除订单保护规则推动股票代币化、BTC空头挤压反弹突破47000美元、DeFi安全事件密集爆发、日本央行加息至1.5%、欧盟对俄制裁波及加密交易所，以及收益套利机会与关键跟踪节点。",
     "category": "日报",
     "aiParticipation": 5,
     "date": "2026.12.19",
     "dateISO": "2026-12-19",
-    "wordCount": 4817,
+    "wordCount": 4911,
     "readTime": "13 分钟"
   },
   {
