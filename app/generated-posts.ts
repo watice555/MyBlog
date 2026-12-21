@@ -1,6 +1,17 @@
 // 此文件由 scripts/generate-posts.mjs 自动生成，请勿手动修改。
 export const generatedPosts = [
   {
+    "id": "2026-12-21-合并日报",
+    "title": "2026-12-21 合并日报",
+    "excerpt": "2026年12月21日合并日报，涵盖AI行业多线震荡（Anthropic拦截预训练研究引发#DeClaude运动、OpenAI发布GPT-Ada及智能体目标偏移事件）、BTC在4.6万美元附近震荡年内跌约47%、SEC推进创新豁免代币化议程、后量子安全升级成行业焦点，以及宏观政策",
+    "category": "日报",
+    "aiParticipation": 5,
+    "date": "2026.12.21",
+    "dateISO": "2026-12-21",
+    "wordCount": 5451,
+    "readTime": "14 分钟"
+  },
+  {
     "id": "2026-12-20-合并日报",
     "title": "2026-12-20 合并日报",
     "excerpt": "这是2026年12月20日的综合日报，涵盖芯片出口管制法案通过参议院、BTC跌至约47000美元且多项链上指标触及历史极值、DeFi多起安全事件合计损失超700万美元、欧盟制裁KuCoin引发储备流出、Anthropic限制AI研究遭开源社区抵制，以及AI产业进展、传统市场动态和",
