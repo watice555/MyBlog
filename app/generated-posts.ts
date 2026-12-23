@@ -1,6 +1,17 @@
 // 此文件由 scripts/generate-posts.mjs 自动生成，请勿手动修改。
 export const generatedPosts = [
   {
+    "id": "2026-12-23-合并日报",
+    "title": "2026-12-23 合并日报",
+    "excerpt": "12月23日合并日报聚焦后量子安全成跨市场焦点、MATCH芯片法案两院全票通过但特朗普态度谨慎、BTC反弹至4.9万美元后回落且12月爆仓56亿美元创阶段新高、港股互联网板块逆势走强等核心事件，同时涵盖Anthropic公开密码学笔记引发ZEC暴涨。",
+    "category": "日报",
+    "aiParticipation": 5,
+    "date": "2026.12.23",
+    "dateISO": "2026-12-23",
+    "wordCount": 4841,
+    "readTime": "13 分钟"
+  },
+  {
     "id": "2026-12-22-合并日报",
     "title": "2026-12-22 合并日报",
     "excerpt": "12月22日美国众议院全票通过MATCH法案禁售Blackwell级AI芯片给中国，Anthropic发布Opus 5.6并纳入纳指100首日跌4.24%，BTC跌破4.5万美元且多起链上安全事件集中爆发，京东注资追觅科技纾困。",
