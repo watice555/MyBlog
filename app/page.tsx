@@ -1,7 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
-import { generatedPosts } from "./generated-posts";
+import { publicPosts } from "./public-posts";
 import { localEditorAvailable, routeFromHash, subscribeToEditorEnvironment, type View } from "../lib/navigation";
 import { articlePath, siteTitle } from "../lib/site";
 import { HomeView, ArchiveView, AboutView } from "./components/home-views";
@@ -14,7 +14,7 @@ export default function Home() {
   const [view, setView] = useState<View>({ name: "home" });
   const [workspaceOpened, setWorkspaceOpened] = useState(false);
   const editorEnabled = useSyncExternalStore(subscribeToEditorEnvironment, localEditorAvailable, () => false);
-  const search = useArticleSearch(generatedPosts);
+  const search = useArticleSearch(publicPosts);
 
   useEffect(() => {
     const syncRoute = () => {
@@ -36,8 +36,8 @@ export default function Home() {
   return <div className={`site-shell${view.name === "home" ? " home-layout" : ""}`}>
     <SiteHeader active={view.name} editorEnabled={editorEnabled} />
     <main>
-      {view.name === "home" && <HomeView articles={generatedPosts} />}
-      {view.name === "archive" && <ArchiveView articles={generatedPosts} {...search} />}
+      {view.name === "home" && <HomeView articles={publicPosts} />}
+      {view.name === "archive" && <ArchiveView articles={publicPosts} {...search} />}
       {view.name === "about" && <AboutView />}
       {editorEnabled && workspaceOpened && <Suspense fallback={<p className="inner-page" role="status">正在打开本地编辑器…</p>}>
         <LocalWorkspace />

@@ -3,7 +3,10 @@ import { readFile, access } from "node:fs/promises";
 import { resolve } from "node:path";
 import test from "node:test";
 import { generatedPosts } from "../app/generated-posts.ts";
+import { isPublicCategory } from "../lib/content-utils.mjs";
 
+const publicPosts = generatedPosts.filter((post) => isPublicCategory(post.category));
+const hiddenPosts = generatedPosts.filter((post) => !isPublicCategory(post.category));
 const output = new URL("../out/", import.meta.url);
 const production = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://watice555.github.io/MyBlog/");
 const repository = process.env.GITHUB_REPOSITORY?.split("/")[1] ?? "";
@@ -11,9 +14,9 @@ const basePath = process.env.GITHUB_ACTIONS && repository && !repository.endsWit
 const readOutput = (path) => readFile(new URL(path, output), "utf8");
 const escapeHtml = (value) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("'", "&#x27;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-test("exports every article with its own readable HTML and consistent metadata", async () => {
-  assert.ok(generatedPosts.length > 0);
-  for (const post of generatedPosts) {
+test("exports every public article with its own readable HTML and omits hidden daily pages", async () => {
+  assert.ok(publicPosts.length > 0);
+  for (const post of publicPosts) {
     // Filesystem paths use the actual slug; public URLs encode Unicode.
     const html = await readOutput(`article/${encodeURIComponent(post.id)}/index.html`);
     const canonical = new URL(`article/${encodeURIComponent(post.id)}/`, production).href;
@@ -38,34 +41,48 @@ test("exports every article with its own readable HTML and consistent metadata",
       await access(resolve(new URL(output).pathname, decodeURIComponent(resolved.pathname.slice(basePath.length + 1))));
     }
   }
+  for (const post of hiddenPosts) {
+    await assert.rejects(
+      access(new URL(`article/${post.id}/index.html`, output)),
+      `${post.id}: hidden daily report page must not be exported`,
+    );
+    await assert.rejects(
+      access(new URL(`article/${encodeURIComponent(post.id)}/index.html`, output)),
+      `${post.id}: encoded hidden daily report page must not be exported`,
+    );
+  }
 });
 
-test("ships discoverable RSS, sitemap, robots and a complete separate search index", async () => {
+test("ships discoverable RSS, sitemap, robots and a complete separate search index without hidden daily reports", async () => {
   const [feed, sitemap, robots, home, search] = await Promise.all([
     readOutput("feed.xml"), readOutput("sitemap.xml"), readOutput("robots.txt"), readOutput("index.html"), readOutput("search-index.json"),
   ]);
   assert.match(home, /application\/rss\+xml/);
   assert.match(home, /id="recent"/);
-  assert.doesNotMatch(home, /本地布局预览|首页布局对比/);
-  const homepagePosts = [
-    generatedPosts.find((post) => post.category === "日报"),
-    ...generatedPosts.filter((post) => post.category !== "日报").slice(0, 4),
-  ].filter(Boolean);
-  for (const post of homepagePosts) {
+  assert.doesNotMatch(home, /本地布局预览|首页布局对比|最新日报|LATEST DAILY|全部（不含日报）/);
+  for (const post of publicPosts.slice(0, 5)) {
     const relativePath = `article/${encodeURIComponent(post.id)}/`;
     assert.ok(home.includes(`href="${relativePath}"`), `${post.id}: homepage article link`);
     assert.equal(new URL(relativePath, `https://example.test${basePath}/`).pathname, `${basePath}/${relativePath}`);
   }
-  assert.equal((feed.match(/<item>/g) || []).length, generatedPosts.length);
+  assert.equal((feed.match(/<item>/g) || []).length, publicPosts.length);
   assert.ok(robots.includes(new URL("sitemap.xml", production).href));
-  for (const post of generatedPosts) {
+  for (const post of publicPosts) {
     const url = new URL(`article/${encodeURIComponent(post.id)}/`, production).href;
     assert.ok(feed.includes(url), `${post.id}: RSS`);
     assert.ok(sitemap.includes(url), `${post.id}: sitemap`);
   }
-  assert.doesNotMatch(feed + sitemap + robots, /localhost|127\.0\.0\.1|#article\//);
   const entries = JSON.parse(search);
-  assert.deepEqual(entries.map((entry) => entry.id).sort(), generatedPosts.map((post) => post.id).sort());
+  const searchIds = new Set(entries.map((entry) => entry.id));
+  for (const post of hiddenPosts) {
+    const url = new URL(`article/${encodeURIComponent(post.id)}/`, production).href;
+    assert.ok(!feed.includes(url), `${post.id}: hidden daily absent from RSS`);
+    assert.ok(!sitemap.includes(url), `${post.id}: hidden daily absent from sitemap`);
+    assert.ok(!home.includes(`href="article/${encodeURIComponent(post.id)}/"`), `${post.id}: hidden daily absent from home`);
+    assert.ok(!searchIds.has(post.id), `${post.id}: hidden daily absent from search index`);
+  }
+  assert.doesNotMatch(feed + sitemap + robots, /localhost|127\.0\.0\.1|#article\//);
+  assert.deepEqual(entries.map((entry) => entry.id).sort(), publicPosts.map((post) => post.id).sort());
   assert.ok(entries.every((entry) => typeof entry.text === "string" && entry.text.length > 0));
 });
 

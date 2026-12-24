@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { generatedPosts } from "../../generated-posts";
+import { publicPosts } from "../../public-posts";
 import { generatedPostContent } from "../../generated-post-content";
 import { absoluteUrl, articlePath, jsonLd } from "../../../lib/site";
 import { AiParticipationIndicator } from "../../components/article-ui";
@@ -12,7 +12,7 @@ import "katex/dist/katex.min.css";
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return generatedPosts.map((article) => ({ slug: article.id }));
+  return publicPosts.map((article) => ({ slug: article.id }));
 }
 
 type Props = { params: Promise<{ slug: string }> };
@@ -25,7 +25,7 @@ function articleSlug(value: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const slug = articleSlug((await params).slug);
-  const article = generatedPosts.find((candidate) => candidate.id === slug);
+  const article = publicPosts.find((candidate) => candidate.id === slug);
   if (!article) return {};
   const url = absoluteUrl(articlePath(article.id));
   return {
@@ -53,7 +53,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ArticlePage({ params }: Props) {
   const slug = articleSlug((await params).slug);
-  const article = generatedPosts.find((candidate) => candidate.id === slug);
+  const article = publicPosts.find((candidate) => candidate.id === slug);
   if (!article || typeof generatedPostContent[slug] !== "string") notFound();
   const url = absoluteUrl(articlePath(article.id));
   const structuredData = {

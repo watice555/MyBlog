@@ -1,4 +1,4 @@
-import { generatedPosts } from "../generated-posts";
+import { publicPosts } from "../public-posts";
 import { absoluteUrl, articlePath, siteDescription, siteTitle } from "../../lib/site";
 
 export const dynamic = "force-static";
@@ -10,7 +10,7 @@ function xml(value: string) {
 }
 
 export function GET() {
-  const items = generatedPosts.map((article) => {
+  const items = publicPosts.map((article) => {
     const url = xml(absoluteUrl(articlePath(article.id)));
     return `<item><title>${xml(article.title)}</title><link>${url}</link><guid isPermaLink="true">${url}</guid><pubDate>${new Date(`${article.dateISO}T00:00:00+08:00`).toUTCString()}</pubDate><category>${xml(article.category)}</category>${article.excerpt ? `<description>${xml(article.excerpt)}</description>` : ""}</item>`;
   }).join("\n");

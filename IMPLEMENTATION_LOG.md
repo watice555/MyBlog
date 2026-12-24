@@ -1,5 +1,13 @@
 # 实施记录
 
+## 2026-12-25 06:58:20 Asia/Shanghai — 撤下并隐藏公开博客的日报页面与入口
+
+- 阶段总结：按用户要求撤下并隐藏博客公开侧的日报内容，同时完整保留 `content/posts/` 下的全部日报 Markdown 原稿与生成文章模块以便后续修复或恢复。在 `lib/content-utils.mjs`（及类型声明）中定义公开隐藏分类集合（`日报`）与 `isPublicCategory`，新增 `app/public-posts.ts` 过滤公开文章列表；首页首屏右侧精选卡片恢复为展示最新非日报文章（“最新文章 / LATEST ENTRY”），“最近文章”与总篇数仅统计非日报文章；归档页移除“日报”分类入口并将默认筛选按钮恢复为“全部”；`app/article/[slug]/page.tsx`、`app/feed.xml/route.ts`、`app/sitemap.ts` 与 `scripts/generate-posts.mjs` 导出的 `public/search-index.json` 同步排除 `日报` 分类，使静态导出不再生成任何独立日报 HTML 页面，RSS、站点地图与公开搜索索引亦不再暴露日报条目。
+- 已执行的验证：`npm run lint`（含 `content:generate`、ESLint 与 `typecheck:local`）通过；`npm test` 51/51 全部通过；根路径与 GitHub Pages `/MyBlog` 项目子路径分别执行全新 `npm run build:github` 与 `npm run test:export`（各 3/3 导出检查与 22 页面性能预算全部通过，逐篇校验 131 篇日报均未导出静态单页且未出现在首页 HTML、RSS、sitemap 与公开搜索索引中）。
+- 本地时间戳：2026-12-25 06:58:20 Asia/Shanghai
+- 写入者模型：Gemini Carbon
+- 设备：MacBook-Pro（macOS 27.3.1，arm64；自动检测的主机名个人前缀已隐去）
+
 ## 2026-12-03 06:29:15 Asia/Shanghai — 草稿图片随正文发布
 
 - 阶段总结：本地编辑器将新图片保存到 Git 忽略的草稿目录，沿用正文中的相对 URL 预览。正式发布根据 Markdown 实际引用准备图片、静态构建并与正文一起提交。提交前失败撤回本次新增的公开文件，推送失败保留可重试的提交，成功后清理其他草稿不再使用的副本。已迁移一张现有草稿独占的未跟踪图片，核对迁移前后 SHA-256 相同。

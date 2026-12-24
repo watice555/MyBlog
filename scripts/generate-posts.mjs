@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join, parse, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { calculateReadTime, countWords, normalizeDate, normalizeSlug, normalizeAiParticipation, normalizeSearchText } from "../lib/content-utils.mjs";
+import { calculateReadTime, countWords, isPublicCategory, normalizeDate, normalizeSlug, normalizeAiParticipation, normalizeSearchText } from "../lib/content-utils.mjs";
 import { parseFrontMatter } from "../lib/front-matter.mjs";
 import { parseMarkdownTitle } from "../lib/markdown-title.mjs";
 
@@ -80,7 +80,7 @@ export async function generatePosts(root = projectRoot) {
     "",
   ].join("\n"), "utf8");
   await mkdir(join(root, "public"), { recursive: true });
-  await writeFile(join(root, "public", "search-index.json"), JSON.stringify(posts.map((post) => ({
+  await writeFile(join(root, "public", "search-index.json"), JSON.stringify(posts.filter((post) => isPublicCategory(post.category)).map((post) => ({
     id: post.id,
     text: normalizeSearchText([post.title, post.excerpt, post.category, post.content].join("\n")),
   }))), "utf8");
